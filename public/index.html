@@ -1,317 +1,216 @@
-{
-  “name”: “presidency-strangers”,
-  “version”: “1.0.0”,
-  “main”: “server.js”,
-  “scripts”: {
-    “start”: “node server.js”
-  },
-  “dependencies”: {
-    “express”: “^4.19.2”,
-    “socket.io”: “^4.7.5”
-  }
-} const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const path = require('path');
-
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
-
-app.use(express.static(path.join(__dirname, 'public')));
-
-let waitingUser = null;
-
-function broadcastOnlineCount() {
-  io.emit('online_count', io.engine.clientsCount);
-}
-
-io.on('connection', (socket) => {
-  broadcastOnlineCount();
-
-  const pairUser = (s) => {
-    if (waitingUser && waitingUser.id !== s.id) {
-      const partner = waitingUser;
-      waitingUser = null;
-
-      s.partnerId = partner.id;
-      partner.partnerId = s.id;
-
-      s.emit('matched', { message: 'Connected to a Presidency Stranger! Say hi 👋' });
-      partner.emit('matched', { message: 'Connected to a Presidency Stranger! Say hi 👋' });
-    } else {
-      waitingUser = s;
-      s.emit('waiting', { message: 'Looking for another student...' });
-    }
-  };
-
-  const leavePartner = (s) => {
-    if (s.partnerId) {
-      const partner = io.sockets.sockets.get(s.partnerId);
-      if (partner) {
-        partner.partnerId = null;
-        partner.emit('partner_left', { message: 'Stranger has left the chat.' });
-      }
-      s.partnerId = null;
-    }
-    if (waitingUser && waitingUser.id === s.id) {
-      waitingUser = null;
-    }
-  };
-
-  socket.on('find_stranger', () => {
-    leavePartner(socket);
-    pairUser(socket);
-  });
-
-  socket.on('message', (text) => {
-    if (!socket.partnerId || typeof text !== 'string') return;
-    const cleanText = text.trim().slice(0, 500);
-    if (!cleanText) return;
-
-    const partner = io.sockets.sockets.get(socket.partnerId);
-    if (partner) {
-      partner.emit('message', { text: cleanText });
-    }
-  });
-
-  socket.on('typing', () => {
-    if (!socket.partnerId) return;
-    const partner = io.sockets.sockets.get(socket.partnerId);
-    if (partner) partner.emit('typing');
-  });
-
-  socket.on('stop_chat', () => {
-    leavePartner(socket);
-  });
-
-  socket.on('disconnect', () => {
-    leavePartner(socket);
-    setTimeout(broadcastOnlineCount, 100);
-  });
-});
-
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(Server running on http://localhost:${PORT});
-});
-Socket.IO
-Gulshan
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10172d">
   <title>Presidency Strangers</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .font-serif-display { font-family: 'Newsreader', Georgia, serif; }
+    :root{color-scheme:dark;--navy:#10172d;--panel:rgba(20,29,53,.82);--line:rgba(255,255,255,.12);--muted:#aab4ca;--pink:#e34d72;--gold:#f2c879}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f8f9ff;background:radial-gradient(ellipse at 15% 15%,rgba(125,37,75,.42),transparent 38%),radial-gradient(ellipse at 85% 85%,rgba(42,75,130,.38),transparent 40%),linear-gradient(135deg,#0b1020,#171d35 55%,#251329);display:flex;align-items:center;justify-content:center;padding:24px}
+    .shell{width:min(100%,850px);margin:auto}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+    .brand{display:flex;align-items:center;gap:13px}
+    .crest{width:48px;height:48px;border:1px solid rgba(242,200,121,.65);border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(242,200,121,.2),rgba(227,77,114,.16));color:var(--gold);font-weight:800;letter-spacing:-1px}
+    .brand-name{font-weight:800;letter-spacing:.2px}.brand-sub{font-size:12px;color:var(--muted);margin-top:3px}
+    .online{font-size:12px;color:#c8d4e8;border:1px solid var(--line);background:rgba(255,255,255,.06);border-radius:999px;padding:9px 12px;white-space:nowrap}
+    .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#55d69b;margin-right:7px;box-shadow:0 0 10px #55d69b}
+    .panel{border:1px solid var(--line);border-radius:26px;background:var(--panel);backdrop-filter:blur(18px);box-shadow:0 25px 80px rgba(0,0,0,.35);overflow:hidden}
+    .hero{padding:clamp(28px,6vw,58px);text-align:center}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--gold);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;border:1px solid rgba(242,200,121,.25);border-radius:999px;padding:8px 13px;background:rgba(242,200,121,.07)}
+    h1{font-size:clamp(34px,7vw,58px);line-height:1.04;letter-spacing:-2px;margin:22px 0 14px}
+    h1 span{background:linear-gradient(90deg,#f3d18f,#ef8298);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .intro{max-width:530px;margin:0 auto;color:#b9c3d7;line-height:1.75;font-size:15px}
+    .features{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:25px 0 30px}
+    .feature{font-size:12px;color:#d5dced;padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04)}
+    button{font:inherit;cursor:pointer;border:0}
+    .primary{color:#201323;font-weight:800;padding:15px 25px;border-radius:14px;background:linear-gradient(110deg,#f4d18e,#ed8296);box-shadow:0 10px 28px rgba(227,77,114,.22);transition:transform .18s,filter .18s}
+    .primary:hover{transform:translateY(-2px);filter:brightness(1.06)}
+    .secondary{color:#f0dce5;background:rgba(227,77,114,.13);border:1px solid rgba(227,77,114,.3);padding:12px 17px;border-radius:12px}
+    .quiet{color:#d0d8e8;background:rgba(255,255,255,.07);border:1px solid var(--line);padding:12px 17px;border-radius:12px}
+    button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+    .privacy{font-size:11px;color:#8f9bb3;margin-top:17px}
+    .chat{display:none}
+    .chat-top{padding:19px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .chat-heading{font-weight:750}.status{font-size:12px;color:var(--muted);margin-top:4px}
+    .chat-body{padding:22px;display:flex;flex-direction:column;min-height:390px}
+    .messages{flex:1;display:flex;flex-direction:column;gap:11px;max-height:48vh;min-height:260px;overflow-y:auto;padding:4px 2px 18px}
+    .system{align-self:center;color:#b5bfd2;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:12px;text-align:center}
+    .bubble{max-width:min(82%,520px);padding:11px 14px;border-radius:16px;line-height:1.5;overflow-wrap:anywhere;font-size:14px}
+    .mine{align-self:flex-end;background:linear-gradient(130deg,#81405f,#a84d70);border-bottom-right-radius:5px}
+    .theirs{align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid var(--line);border-bottom-left-radius:5px}
+    .composer{display:flex;gap:10px;margin-top:12px}
+    .composer input{min-width:0;flex:1;border:1px solid var(--line);border-radius:13px;background:rgba(4,8,20,.45);color:white;padding:14px 15px;outline:none}
+    .composer input:focus{border-color:rgba(242,200,121,.65)}
+    .composer input::placeholder{color:#7f8ba3}
+    .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+    footer{text-align:center;color:#7f8ba3;font-size:11px;line-height:1.7;margin:17px auto 0;max-width:650px}
+    @media(max-width:560px){body{padding:14px}.panel{border-radius:20px}header{align-items:flex-start}.online{font-size:10px;padding:8px}.hero{padding:34px 21px}.chat-body{padding:15px}.chat-top{padding:16px}.composer{gap:7px}.composer .primary{padding:12px 14px}.messages{min-height:300px}}
   </style>
 </head>
-<body class="bg-[#e8ede9] text-[#1a221c] min-h-screen flex items-center justify-center p-4">
-
-  <!-- LANDING SCREEN -->
-  <section id="landing" class="w-full max-w-[400px] bg-[#f7f9f7] rounded-[28px] shadow-[0_12px_40px_rgba(20,40,25,0.08)] border border-[#dce4de] px-7 py-8 flex flex-col">
-    <div class="inline-flex items-center gap-2 self-start bg-white border border-[#dce4de] rounded-full px-3 py-1 mb-6 text-xs text-[#3b4a40]">
-      <span class="bg-[#1b7a53] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wide">PU</span>
-      <span>Unofficial campus chat</span>
-    </div>
-
-    <div class="flex items-center gap-1 mb-2">
-      <span class="w-6 h-6 rounded-full bg-[#1f2922] inline-block"></span>
-      <span class="w-6 h-6 rounded-full bg-[#d94141] inline-block -ml-2"></span>
-    </div>
-    <p class="font-serif-display italic text-[17px] text-[#2c3830] mb-5">Presidency Strangers</p>
-
-    <h1 class="font-serif-display italic text-[36px] leading-[1.08] font-semibold text-[#151c17] mb-3">
-      Talk to one random stranger.
-    </h1>
-    <p class="font-serif-display italic text-[15px] text-[#5c6b61] mb-7">
-      Text only. No signup. Presidency University.
-    </p>
-
-    <div class="flex items-center justify-center gap-1.5 text-xs text-[#3b4a40] mb-3">
-      <span class="w-2 h-2 rounded-full bg-[#1b7a53] animate-pulse"></span>
-      <span><strong id="onlineCount">1</strong> students online now</span>
-    </div>
-
-    <div class="flex items-center gap-2 mb-6">
-      <button id="startBtn" class="flex-1 bg-[#1b7a53] hover:bg-[#156444] active:scale-[0.98] transition text-white font-semibold text-sm py-3.5 rounded-full shadow-sm">
-        Start chatting
-      </button>
-      <button id="startArrowBtn" class="w-12 h-12 rounded-full bg-[#1b7a53] hover:bg-[#156444] active:scale-[0.98] transition text-white flex items-center justify-center text-lg shadow-sm" aria-label="Start chatting">
-        &rarr;
-      </button>
-    </div>
-
-    <div class="border-t border-[#e1e8e3] pt-4 text-center">
-      <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2e3b32] mb-2">
-        <span>&#128274;</span>
-        <span>Zero history</span>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <div class="crest" aria-hidden="true">PU</div>
+        <div><div class="brand-name">Presidency Strangers</div><div class="brand-sub">Meet someone new. Start a conversation.</div></div>
       </div>
-      <p class="text-[11px] text-[#556359] leading-relaxed mb-2">
-        &#10003; No signup, no profile &nbsp; &#10003; Chats are temporary &nbsp; &#10003; Deleted when you leave
-      </p>
-      <p class="text-[10px] text-[#758279] leading-snug">
-        We keep no chat history: a chat is deleted as soon as you both leave it. Student-led unofficial platform.
-      </p>
-    </div>
-  </section>
-
-  <!-- CHAT SCREEN -->
-  <section id="chatScreen" class="hidden w-full max-w-[460px] h-[85vh] bg-[#f7f9f7] rounded-[28px] shadow-[0_12px_40px_rgba(20,40,25,0.08)] border border-[#dce4de] flex-col overflow-hidden">
-    <header class="px-5 py-3.5 bg-white border-b border-[#e1e8e3] flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="flex items-center">
-          <span class="w-4 h-4 rounded-full bg-[#1f2922]"></span>
-          <span class="w-4 h-4 rounded-full bg-[#d94141] -ml-1.5"></span>
-        </div>
-        <div>
-          <p class="font-serif-display italic font-semibold text-[15px] leading-tight">Presidency Strangers</p>
-          <p id="chatStatus" class="text-[11px] text-[#1b7a53] font-medium">Searching...</p>
-        </div>
-      </div>
-      <button id="homeBtn" class="text-xs text-[#556359] hover:text-[#151c17] px-2.5 py-1 rounded-full border border-[#dce4de]">
-        Leave
-      </button>
+      <div class="online"><span class="dot"></span><span id="onlineCount">0</span> online</div>
     </header>
 
-    <main id="messages" class="flex-1 overflow-y-auto p-4 space-y-2.5 flex flex-col bg-[#f7f9f7]"></main>
-    <div id="typing" class="px-5 h-5 text-[11px] text-[#1b7a53] italic"></div>
+    <section class="panel" id="welcome">
+      <div class="hero">
+        <div class="eyebrow">✦ Student connection space</div>
+        <h1>One campus.<br><span>Many stories.</span></h1>
+        <p class="intro">Take a break, meet another student, and have a friendly conversation. You will be paired randomly with someone who is online.</p>
+        <div class="features"><span class="feature">✧ Random matching</span><span class="feature">✧ Real-time chat</span><span class="feature">✧ No profile needed</span></div>
+        <button class="primary" id="startBtn">Find a stranger&nbsp; →</button>
+        <div class="privacy">Be respectful. Do not share passwords, financial details, or private information.</div>
+      </div>
+    </section>
 
-    <footer class="p-3 bg-white border-t border-[#e1e8e3] flex items-center gap-2">
-      <button id="nextBtn" class="bg-[#e8ede9] hover:bg-[#dce4de] text-[#1a221c] px-3.5 py-2.5 rounded-full text-xs font-semibold whitespace-nowrap">
-        Next
-      </button>
-      <input id="msgInput" type="text" placeholder="Type a message..." disabled
-        class="flex-1 bg-[#f1f4f2] border border-transparent focus:border-[#1b7a53] rounded-full px-4 py-2.5 text-sm focus:outline-none disabled:opacity-50" />
-      <button id="sendBtn" disabled class="bg-[#1b7a53] hover:bg-[#156444] text-white px-4 py-2.5 rounded-full text-xs font-semibold disabled:opacity-40">
-        Send
-      </button>
-    </footer>
-  </section>
+    <section class="panel chat" id="chatPanel">
+      <div class="chat-top">
+        <div><div class="chat-heading">Anonymous conversation</div><div class="status" id="status">Connecting...</div></div>
+        <button class="quiet" id="nextBtn">Next stranger ↗</button>
+      </div>
+      <div class="chat-body">
+        <div class="messages" id="messages" aria-live="polite"><div class="system">Welcome! Find someone to start chatting.</div></div>
+        <div class="status" id="typingStatus" aria-live="polite"></div>
+        <form class="composer" id="messageForm">
+          <input id="messageInput" type="text" maxlength="500" placeholder="Write a message..." autocomplete="off" disabled>
+          <button class="primary" id="sendBtn" type="submit" disabled>Send</button>
+        </form>
+        <div class="actions"><button class="secondary" id="stopBtn">End conversation</button><button class="quiet" id="homeBtn">Back to home</button></div>
+      </div>
+    </section>
+
+    <footer>This is an independent student project and is not officially affiliated with Presidency University. Please use the service responsibly.</footer>
+  </main>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const landing = document.getElementById('landing');
-    const chatScreen = document.getElementById('chatScreen');
-    const onlineCount = document.getElementById('onlineCount');
+    const welcome = document.getElementById('welcome');
+    const chatPanel = document.getElementById('chatPanel');
     const startBtn = document.getElementById('startBtn');
-    const startArrowBtn = document.getElementById('startArrowBtn');
-    const homeBtn = document.getElementById('homeBtn');
     const nextBtn = document.getElementById('nextBtn');
-    const messagesDiv = document.getElementById('messages');
-    const chatStatus = document.getElementById('chatStatus');
-    const typingDiv = document.getElementById('typing');
-    const msgInput = document.getElementById('msgInput');
+    const stopBtn = document.getElementById('stopBtn');
+    const homeBtn = document.getElementById('homeBtn');
+    const messageForm = document.getElementById('messageForm');
+    const messageInput = document.getElementById('messageInput');
     const sendBtn = document.getElementById('sendBtn');
+    const messages = document.getElementById('messages');
+    const status = document.getElementById('status');
+    const typingStatus = document.getElementById('typingStatus');
+    let matched = false;
+    let typingTimer;
 
-    let isChatting = false;
-    let typingTimeout;
-
-    function startChat() {
-      landing.classList.add('hidden');
-      chatScreen.classList.remove('hidden');
-      chatScreen.classList.add('flex');
-      findNewStranger();
+    function showChat() {
+      welcome.style.display = 'none';
+      chatPanel.style.display = 'block';
     }
-
-    function findNewStranger() {
-      messagesDiv.innerHTML = '';
-      typingDiv.textContent = '';
-      isChatting = false;
-      msgInput.disabled = true;
-      sendBtn.disabled = true;
-      chatStatus.textContent = 'Looking for a student...';
+    function showHome() {
+      chatPanel.style.display = 'none';
+      welcome.style.display = 'block';
+      matched = false;
+      setComposer(false);
+    }
+    function setComposer(enabled) {
+      messageInput.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+      if (enabled) messageInput.focus();
+    }
+    function systemMessage(text) {
+      const item = document.createElement('div');
+      item.className = 'system';
+      item.textContent = text;
+      messages.appendChild(item);
+      messages.scrollTop = messages.scrollHeight;
+    }
+    function addMessage(text, mine) {
+      const item = document.createElement('div');
+      item.className = 'bubble ' + (mine ? 'mine' : 'theirs');
+      item.textContent = text;
+      messages.appendChild(item);
+      messages.scrollTop = messages.scrollHeight;
+    }
+    function findStranger() {
+      messages.replaceChildren();
+      typingStatus.textContent = '';
+      matched = false;
+      setComposer(false);
+      status.textContent = 'Looking for another student...';
+      systemMessage('Looking for someone to chat with...');
+      showChat();
       socket.emit('find_stranger');
     }
 
-    function goHome() {
+    startBtn.addEventListener('click', findStranger);
+    nextBtn.addEventListener('click', findStranger);
+    stopBtn.addEventListener('click', () => {
       socket.emit('stop_chat');
-      chatScreen.classList.add('hidden');
-      chatScreen.classList.remove('flex');
-      landing.classList.remove('hidden');
-    }
-
-    function addSystemMessage(text) {
-      const el = document.createElement('div');
-      el.className = 'text-center text-[11px] text-[#68756c] my-1.5';
-      el.textContent = text;
-      messagesDiv.appendChild(el);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    function addBubble(text, isMe) {
-      const el = document.createElement('div');
-      el.className = `max-w-[78%] px-3.5 py-2 rounded-2xl text-sm break-words ${
-        isMe
-          ? 'bg-[#1b7a53] text-white self-end rounded-br-sm'
-          : 'bg-white border border-[#dce4de] text-[#1a221c] self-start rounded-bl-sm'
-      }`;
-      el.textContent = text;
-      messagesDiv.appendChild(el);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    function sendMessage() {
-      const text = msgInput.value.trim();
-      if (!text || !isChatting) return;
-      addBubble(text, true);
+      systemMessage('You ended the conversation.');
+      status.textContent = 'Conversation ended';
+      matched = false;
+      setComposer(false);
+    });
+    homeBtn.addEventListener('click', () => {
+      socket.emit('stop_chat');
+      showHome();
+    });
+    messageForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text || !matched) return;
       socket.emit('message', text);
-      msgInput.value = '';
-    }
-
-    startBtn.addEventListener('click', startChat);
-    startArrowBtn.addEventListener('click', startChat);
-    nextBtn.addEventListener('click', findNewStranger);
-    homeBtn.addEventListener('click', goHome);
-    sendBtn.addEventListener('click', sendMessage);
-    msgInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') sendMessage();
-      else socket.emit('typing');
+      addMessage(text, true);
+      messageInput.value = '';
+      typingStatus.textContent = '';
+    });
+    messageInput.addEventListener('input', () => {
+      if (matched && messageInput.value.trim()) socket.emit('typing');
     });
 
-    socket.on('online_count', (count) => {
-      onlineCount.textContent = count;
+    socket.on('online_count', count => {
+      document.getElementById('onlineCount').textContent = count;
     });
-
-    socket.on('waiting', (data) => {
-      chatStatus.textContent = 'Waiting...';
-      addSystemMessage(data.message);
+    socket.on('waiting', data => {
+      matched = false;
+      status.textContent = data && data.message ? data.message : 'Waiting for a match...';
+      setComposer(false);
     });
-
-    socket.on('matched', (data) => {
-      chatStatus.textContent = 'Connected';
-      isChatting = true;
-      msgInput.disabled = false;
-      sendBtn.disabled = false;
-      addSystemMessage(data.message);
-      msgInput.focus();
+    socket.on('matched', data => {
+      matched = true;
+      status.textContent = 'Connected · Say hello!';
+      setComposer(true);
+      systemMessage(data && data.message ? data.message : 'You are connected. Say hello!');
     });
-
-    socket.on('message', (data) => {
-      typingDiv.textContent = '';
-      addBubble(data.text, false);
+    socket.on('message', data => {
+      if (data && typeof data.text === 'string') addMessage(data.text, false);
     });
-
     socket.on('typing', () => {
-      typingDiv.textContent = 'Stranger is typing...';
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => typingDiv.textContent = '', 1500);
+      typingStatus.textContent = 'Stranger is typing...';
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => typingStatus.textContent = '', 1400);
     });
-
-    socket.on('partner_left', (data) => {
-      typingDiv.textContent = '';
-      isChatting = false;
-      msgInput.disabled = true;
-      sendBtn.disabled = true;
-      chatStatus.textContent = 'Disconnected';
-      addSystemMessage(data.message);
+    socket.on('partner_left', data => {
+      matched = false;
+      setComposer(false);
+      typingStatus.textContent = '';
+      status.textContent = 'Stranger disconnected';
+      systemMessage(data && data.message ? data.message : 'Stranger has left the chat.');
+    });
+    socket.on('connect', () => {
+      status.textContent = 'Connected to chat server';
+    });
+    socket.on('disconnect', () => {
+      matched = false;
+      setComposer(false);
+      status.textContent = 'Connection lost. Please refresh the page.';
+      systemMessage('Connection to the server was lost.');
     });
   </script>
 </body>
 </html>
-Compose
